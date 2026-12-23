@@ -103,7 +103,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 <div class="eqm">
   <header id="top">
     <h1 class="eqm-title">Empirical Quantile Model: Bitcoin cycle position</h1>
-    <p class="eqm-sub">Bitcoin's price within its own recent distribution, by <a class="eqm-link" href="https://x.com/btcanalytica" target="_blank" rel="noopener noreferrer">@btcanalytica</a>'s walk-forward model (<a class="eqm-link" href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">preprint</a>, Dec 2026). No reading uses later data.</p>
+    <p class="eqm-sub">Where Bitcoin's price sits within its own recent distribution, from <a class="eqm-link" href="https://x.com/btcanalytica" target="_blank" rel="noopener noreferrer">@btcanalytica</a>'s walk-forward model (<a class="eqm-link" href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">preprint</a>, Dec 2026). Each reading uses only prices known that day, so past readings never change.</p>
   </header>
 
 
@@ -116,7 +116,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="eqm-card" id="tile-risk" data-embeddable>
       <div class="eqm-tile-label">EQM Risk</div>
       <div class="eqm-tile-value dash-skeleton" data-draw="lastRisk" data-source="latest" data-field="risk" data-row="0">—</div>
-      <div class="eqm-tile-note">percentile of the last <span data-draw="lastWindow" data-source="latest" data-field="window" data-row="0">—</span> days</div>
+      <div class="eqm-tile-note">percentile within the last <span data-draw="lastWindow" data-source="latest" data-field="window" data-row="0">—</span> days</div>
     </div>
     <div class="eqm-card" id="tile-median" data-embeddable>
       <div class="eqm-tile-label">Median band</div>
@@ -124,9 +124,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
       <div class="eqm-tile-note">close is <span data-draw="lastPctMedian" data-source="latest" data-field="pctOfMedian" data-row="0">—</span> of it</div>
     </div>
     <div class="eqm-card" id="tile-qr" data-embeddable>
-      <div class="eqm-tile-label">Power-law regression</div>
+      <div class="eqm-tile-label">Power-law regression percentile</div>
       <div class="eqm-tile-value dash-skeleton" data-draw="lastQr" data-source="latest" data-field="qr" data-row="0">—</div>
-      <div class="eqm-tile-note">the paper's benchmark</div>
+      <div class="eqm-tile-note">the paper's walk-forward benchmark</div>
     </div>
   </div>
 
@@ -134,17 +134,17 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <span>Range</span>
     <div class="eqm-seg" role="group" aria-label="Date range for all charts">
       <button type="button" data-range="all" aria-pressed="true">Since 2014</button>
-      <button type="button" data-range="eval" aria-pressed="false">2017–2025 (paper)</button>
+      <button type="button" data-range="eval" aria-pressed="false">Paper's evaluation (2017–2025)</button>
       <button type="button" data-range="test" aria-pressed="false">Since the 2025 top</button>
       <button type="button" data-range="2y" aria-pressed="false">Last 2 years</button>
     </div>
   </div>
 
   <section class="eqm-card" id="bands-card" data-embeddable>
-    <h2 class="eqm-h2">Price and quantile bands</h2>
-    <p class="eqm-note">Log scale. Below the 10% band = bottom tenth of the recent range. Prices after 6 Oct 2025 are from Kraken.</p>
+    <h2 class="eqm-h2">Price inside the model's quantile bands</h2>
+    <p class="eqm-note">Log scale. Each band is a quantile of the recent standardized price, in dollars: a close below the 10% band is in the bottom tenth of its recent range. Prices after 6 Oct 2025, where the paper's data end, are from Kraken.</p>
     <div class="eqm-controls" id="touch-bands" style="margin-bottom: var(--cds-gap-sm)">
-      <span>Highlight touches of</span>
+      <span>Color the close when it touches</span>
       <div class="eqm-seg" role="group" aria-label="Bands that color the close">
         <button type="button" data-touch="1" aria-pressed="false">1% / 99%</button>
         <button type="button" data-touch="10" aria-pressed="true">10% / 90%</button>
@@ -154,8 +154,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     </div>
     <div class="eqm-legend">
       <span class="eqm-key"><span class="eqm-sw-line" data-swatch="fg"></span>BTC close</span>
-      <span class="eqm-key eqm-touch-key"><span class="eqm-sw-line" data-swatch="5"></span>At or below lower band</span>
-      <span class="eqm-key eqm-touch-key"><span class="eqm-sw-line" data-swatch="4"></span>At or above upper band</span>
+      <span class="eqm-key eqm-touch-key"><span class="eqm-sw-line" data-swatch="5"></span>Close at or below the lower band</span>
+      <span class="eqm-key eqm-touch-key"><span class="eqm-sw-line" data-swatch="4"></span>Close at or above the upper band</span>
       <span class="eqm-key"><span class="eqm-sw-line" data-swatch="0"></span>Median band</span>
       <span class="eqm-key"><span class="eqm-sw" data-swatch="0" data-alpha="0.30"></span>20–80%</span>
       <span class="eqm-key"><span class="eqm-sw" data-swatch="0" data-alpha="0.18"></span>10–90%</span>
@@ -165,8 +165,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
   </section>
 
   <section class="eqm-card" id="risk-card" data-embeddable>
-    <h2 class="eqm-h2">EQM Risk</h2>
-    <p class="eqm-note">Today's price as a percentile of the recent window. Shaded: low (&lt;20%) and high (&gt;80%) zones.</p>
+    <h2 class="eqm-h2">EQM Risk: the percentile of today's price</h2>
+    <p class="eqm-note">Share of the recent window at or below today's standardized price. Shaded: low zone (below 20%) and high zone (above 80%). The other lines are the paper's benchmark and the model's log-price variant.</p>
     <div class="eqm-legend" role="group" aria-label="Lines shown">
       <button type="button" class="eqm-toggle" data-series="risk" aria-pressed="true"><span class="eqm-sw-line" data-swatch="0"></span>EQM Risk</button>
       <button type="button" class="eqm-toggle" data-series="qr" aria-pressed="true"><span class="eqm-sw-line" data-swatch="1"></span>Power-law regression</button>
@@ -176,15 +176,15 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
   </section>
 
   <section class="eqm-card" id="window-card" data-embeddable>
-    <h2 class="eqm-h2">Lookback window</h2>
-    <p class="eqm-note">Re-chosen daily between 1,100 and 1,300 days.</p>
+    <h2 class="eqm-h2">Lookback window chosen each day</h2>
+    <p class="eqm-note">Re-picked daily between 1,100 and 1,300 days, as the window whose past percentiles were most evenly spread. The paper finds a fixed window of about 1,200 days does as well.</p>
     <div class="eqm-chart eqm-chart-window dash-skeleton" data-draw="wchart" data-source="eqm"></div>
   </section>
 
   <div class="eqm-two">
     <section class="eqm-card" id="turning-card" data-embeddable>
       <h2 class="eqm-h2">Readings at cycle turning points</h2>
-      <p class="eqm-note">Percentiles at each cycle's top and low.</p>
+      <p class="eqm-note">Highest close before each top and lowest close in each cycle, by the paper's cycle dates.</p>
       <div class="eqm-tablewrap">
         <table class="eqm-table" data-source="turning" data-row-key="label">
           <thead><tr><th data-field="label">Point</th><th data-field="date">Date</th><th data-field="price">Close</th><th data-field="risk">EQM</th><th data-field="qr">Regression</th><th data-field="logv">Log variant</th></tr></thead>
@@ -193,8 +193,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
       </div>
     </section>
     <section class="eqm-card" id="signal-card" data-embeddable>
-      <h2 class="eqm-h2">First reading ≤10% since the 2025 top</h2>
-      <p class="eqm-note"><a class="eqm-link" href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">The paper</a>'s Table 7, updated: further fall to the lowest close since.</p>
+      <h2 class="eqm-h2">First reading at or below 10% since the 2025 top</h2>
+      <p class="eqm-note"><a class="eqm-link" href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">The paper</a>'s Table 7, updated: how much further price fell after each model first signalled a low.</p>
       <div class="eqm-tablewrap">
         <table class="eqm-table" data-source="signals" data-row-key="model">
           <thead><tr><th data-field="model">Model</th><th data-field="date">First ≤10%</th><th data-field="price">Close then</th><th data-field="furtherFall">Further fall</th><th data-field="days">Days ≤10%</th></tr></thead>
@@ -205,9 +205,10 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
   </div>
 
   <details class="eqm-details" id="method">
-    <summary>How it works</summary>
-    <p>Price is standardized by the mean and standard deviation of its history to date. The Risk ranks today's value within a trailing window; the bands are that window's quantiles in dollars.</p>
-    <p>It shows where price sits, not where it goes. High readings came early in rallies, not at tops, and the paper finds its edge is not statistically significant.</p>
+    <summary>How the model works, and its limits</summary>
+    <p>Each day, price is standardized by the mean and standard deviation of its whole history up to that day. The EQM Risk is the rank of today's standardized price within a trailing window, and the bands are that window's quantiles in dollars.</p>
+    <p>It describes where price sits now, not where it will go: its calibration fades at horizons of months, and the paper finds its edge over the regression and plain dollar-cost averaging is not statistically significant on two cycles. High readings came early in rallies, not at tops.</p>
+    <p>Model code: eqm_replication.py from the Zenodo record, run unchanged. Kraken closes matched Investing.com within 0.3% on the days both cover. Not investment advice.</p>
   </details>
   <footer class="eqm-foot">
     Model: <a href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">The Empirical Quantile Model</a> by <a href="https://x.com/btcanalytica" target="_blank" rel="noopener noreferrer">@btcanalytica</a> (CC BY 4.0, code MIT). Prices: Investing.com to 6 Oct 2025, then Kraken. Updated daily. Not investment advice.
