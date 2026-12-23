@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Empirical Quantile Model: Bitcoin cycle position</title>
+<meta name="description" content="Where Bitcoin's price sits within its own recent distribution, by the walk-forward Empirical Quantile Model (EQM): quantile bands, the EQM Risk percentile and its comparison with a power-law quantile regression.">
+<style>
+:root {
+  color-scheme: light dark;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --cds-font-size-caption: 12.5px; --cds-font-size-body: 15px; --cds-font-size-heading: 17px; --cds-font-size-title: 28px;
+  --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
+  --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 18px;
+  --cds-radius: 8px;
+  --color-bg: #f7f7f5; --color-panel: #ffffff; --color-fg: #191919; --color-fg-muted: #666666; --color-border-line: #e4e4e0;
+  --cds-text-secondary: #666666;
+  --cds-chart-axis: #cfcfca; --cds-chart-grid: #ececE8; --cds-chart-reference: #9a9a94; --cds-chart-muted: #8a8a85;
+  --cds-surface-popover: #ffffff; --cds-border: #dcdcd6; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.10);
+  --skeleton: #ececE8;
+  /* categorical chart slots (validated palette, light) */
+  --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600;
+  --chart-5: #ee7fac; --chart-6: #008a17; --chart-7: #6a4ce2; --chart-8: #7a7a7a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #141414; --color-panel: #1e1e1e; --color-fg: #efefef; --color-fg-muted: #9c9c9c; --color-border-line: #2e2e2e;
+    --cds-text-secondary: #9c9c9c;
+    --cds-chart-axis: #3a3a3a; --cds-chart-grid: #2a2a2a; --cds-chart-reference: #6f6f6f; --cds-chart-muted: #8a8a8a;
+    --cds-surface-popover: #262626; --cds-border: #3a3a3a; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5);
+    --skeleton: #2a2a2a;
+    --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
+    --chart-5: #e24d8b; --chart-6: #0aac23; --chart-7: #9887ef; --chart-8: #9a9a9a;
+  }
+}
+html { background: var(--color-bg); }
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
+.page { max-width: 1120px; margin: 0 auto; padding: 28px clamp(14px, 4vw, 32px) 48px; }
+.dash-skeleton { position: relative; color: transparent !important; }
+.dash-skeleton > * { visibility: hidden; }
+.dash-skeleton::after { content: ""; position: absolute; inset: 0; background: var(--skeleton); border-radius: 4px; min-height: 1em; }
+.eqm-foot { margin-top: var(--cds-gap-xl); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.6; }
+.eqm-foot a { color: inherit; }
+</style>
+<style>
+.eqm { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-sans); color: var(--color-fg); }
+.eqm-title { font-family: var(--font-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.2; margin: 0; }
+.eqm-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.eqm-link:hover { color: var(--color-fg); }
+.eqm-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: var(--cds-gap-xs) 0 0; }
+.eqm-lede { font-size: var(--cds-font-size-body); line-height: 1.5; margin: 0; max-width: 72ch; }
+.eqm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--cds-gap-md); }
+.eqm-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.eqm-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.eqm-tile-value { font-size: var(--cds-font-size-title); font-weight: var(--cds-font-weight-medium); margin-top: var(--cds-gap-xs); white-space: nowrap; }
+.eqm-tile-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); }
+.eqm-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.eqm-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+.eqm-seg button { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background: transparent; border: 0; border-right: 1px solid var(--color-border-line); padding: 6px 10px; cursor: pointer; }
+.eqm-seg button:last-child { border-right: 0; }
+.eqm-seg button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); }
+.eqm-seg button:focus-visible, .eqm-toggle:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.eqm-h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
+.eqm-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 var(--cds-gap-sm); max-width: 80ch; line-height: 1.45; }
+.eqm-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+.eqm-key { display: inline-flex; align-items: center; gap: 6px; }
+.eqm-sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
+.eqm-sw-line { display: inline-block; width: 16px; height: 2px; border-radius: 1px; }
+.eqm-toggle { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background: transparent; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 4px 8px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.eqm-toggle[aria-pressed="false"] { color: var(--color-fg-muted); }
+.eqm-toggle[aria-pressed="false"] .eqm-sw-line { opacity: 0.25; }
+.eqm-chart { position: relative; width: 100%; }
+.eqm-chart svg { display: block; width: 100%; overflow: visible; }
+.eqm-chart-bands { min-height: 340px; }
+.eqm-chart-risk { min-height: 240px; }
+.eqm-chart-window { min-height: 150px; }
+@media (max-width: 560px) { .eqm-chart-bands { min-height: 280px; } .eqm-chart-risk { min-height: 210px; } }
+.eqm-axis text, .eqm-label { paint-order: stroke; stroke: var(--color-panel); stroke-width: 3px; stroke-linejoin: round; }
+.eqm-axis text, .eqm-label { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-sans); }
+.eqm-axis path, .eqm-axis line { stroke: var(--cds-chart-axis); }
+.eqm-grid line { stroke: var(--cds-chart-grid); shape-rendering: crispEdges; }
+.eqm-ref { stroke: var(--cds-chart-reference); }
+.eqm-tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 8px 10px; font-size: var(--cds-font-size-caption); line-height: 1.5; min-width: 170px; z-index: 2; opacity: 0; }
+.eqm-tip-date { font-weight: var(--cds-font-weight-medium); margin-bottom: 2px; }
+.eqm-tip-row { display: flex; justify-content: space-between; gap: 12px; color: var(--cds-text-secondary); }
+.eqm-tip-row b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.eqm-msg { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); padding: var(--cds-pad-md) 0; }
+.eqm > * { min-width: 0; }
+.eqm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: var(--cds-gap-md); }
+.eqm-tablewrap { overflow-x: auto; max-width: 100%; }
+.eqm-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); }
+.eqm-table th { text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.eqm-table td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eqm-table th:first-child, .eqm-table td:first-child { text-align: left; }
+.eqm-details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.55; }
+.eqm-details summary { cursor: pointer; color: var(--color-fg); font-size: var(--cds-font-size-body); }
+.eqm-details p { margin: var(--cds-gap-sm) 0 0; max-width: 80ch; }
+</style>
+</head>
+<body>
+<main class="page">
+<div class="eqm">
+  <header id="top">
+    <h1 class="eqm-title">Empirical Quantile Model: Bitcoin cycle position</h1>
+    <p class="eqm-sub">Where Bitcoin's price sits within its own recent distribution, from the walk-forward model in <a class="eqm-link" href="https://x.com/btcanalytica" target="_blank" rel="noopener noreferrer">@btcanalytica</a>'s preprint, <a class="eqm-link" href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">The Empirical Quantile Model</a> (Zenodo, December 2026). Every reading uses only prices known on that day.</p>
+  </header>
+
+  <p class="eqm-lede" id="takeaway"><span data-draw="zonepick"></span><span class="eqm-say" data-zone="low">On <b data-draw="lastDate" data-source="latest" data-field="date" data-row="0">—</b>, Bitcoin closed at <b data-draw="lastPrice" data-source="latest" data-field="price" data-row="0">—</b>, which the model places at the <b data-draw="lastRisk" data-source="latest" data-field="risk" data-row="0">—</b> percentile of its recent distribution. That is inside the low zone (below 20%), where the model also sat at the 2018 and 2022 cycle lows.</span><span class="eqm-say" data-zone="mid" hidden>On <b data-draw="lastDate" data-source="latest" data-field="date" data-row="0">—</b>, Bitcoin closed at <b data-draw="lastPrice" data-source="latest" data-field="price" data-row="0">—</b>, which the model places at the <b data-draw="lastRisk" data-source="latest" data-field="risk" data-row="0">—</b> percentile of its recent distribution: between the low zone (below 20%) and the high zone (above 80%).</span><span class="eqm-say" data-zone="high" hidden>On <b data-draw="lastDate" data-source="latest" data-field="date" data-row="0">—</b>, Bitcoin closed at <b data-draw="lastPrice" data-source="latest" data-field="price" data-row="0">—</b>, which the model places at the <b data-draw="lastRisk" data-source="latest" data-field="risk" data-row="0">—</b> percentile of its recent distribution. That is inside the high zone (above 80%), which in past cycles arrived early in each rally rather than at the top.</span></p>
+
+  <div class="eqm-tiles" id="tiles">
+    <div class="eqm-card" id="tile-price" data-embeddable>
+      <div class="eqm-tile-label">BTC close</div>
+      <div class="eqm-tile-value dash-skeleton" data-draw="lastPrice" data-source="latest" data-field="price" data-row="0">—</div>
+      <div class="eqm-tile-note">on <span data-draw="lastDate" data-source="latest" data-field="date" data-row="0">—</span></div>
+    </div>
+    <div class="eqm-card" id="tile-risk" data-embeddable>
+      <div class="eqm-tile-label">EQM Risk</div>
+      <div class="eqm-tile-value dash-skeleton" data-draw="lastRisk" data-source="latest" data-field="risk" data-row="0">—</div>
+      <div class="eqm-tile-note">percentile within the last <span data-draw="lastWindow" data-source="latest" data-field="window" data-row="0">—</span> days</div>
+    </div>
+    <div class="eqm-card" id="tile-median" data-embeddable>
+      <div class="eqm-tile-label">Median band</div>
+      <div class="eqm-tile-value dash-skeleton" data-draw="lastMedian" data-source="latest" data-field="b50" data-row="0">—</div>
+      <div class="eqm-tile-note">close is <span data-draw="lastPctMedian" data-source="latest" data-field="pctOfMedian" data-row="0">—</span> of it</div>
+    </div>
+    <div class="eqm-card" id="tile-qr" data-embeddable>
+      <div class="eqm-tile-label">Power-law regression percentile</div>
+      <div class="eqm-tile-value dash-skeleton" data-draw="lastQr" data-source="latest" data-field="qr" data-row="0">—</div>
+      <div class="eqm-tile-note">the paper's walk-forward benchmark</div>
+    </div>
+  </div>
+
+  <div class="eqm-controls" id="range">
+    <span>Range</span>
+    <div class="eqm-seg" role="group" aria-label="Date range for all charts">
+      <button type="button" data-range="all" aria-pressed="true">Since 2014</button>
+      <button type="button" data-range="eval" aria-pressed="false">Paper's evaluation (2017–2025)</button>
+      <button type="button" data-range="test" aria-pressed="false">Since the 2025 top</button>
+      <button type="button" data-range="2y" aria-pressed="false">Last 2 years</button>
+    </div>
+  </div>
+
+  <section class="eqm-card" id="bands-card" data-embeddable>
+    <h2 class="eqm-h2">Price inside the model's quantile bands</h2>
+    <p class="eqm-note">Log scale. Each band is a quantile of the recent standardized price, turned back into dollars: a close under the 10% band sits in the bottom tenth of its recent range. The buttons below choose which pair of bands colors the close on the days it touches them. Prices after 6 Oct 2025, where the paper's data end, come from Kraken.</p>
+    <div class="eqm-controls" id="touch-bands" style="margin-bottom: var(--cds-gap-sm)">
+      <span>Color the close when it touches</span>
+      <div class="eqm-seg" role="group" aria-label="Bands that color the close">
+        <button type="button" data-touch="1" aria-pressed="false">1% / 99%</button>
+        <button type="button" data-touch="10" aria-pressed="true">10% / 90%</button>
+        <button type="button" data-touch="20" aria-pressed="false">20% / 80%</button>
+        <button type="button" data-touch="off" aria-pressed="false">Off</button>
+      </div>
+    </div>
+    <div class="eqm-legend">
+      <span class="eqm-key"><span class="eqm-sw-line" data-swatch="fg"></span>BTC close</span>
+      <span class="eqm-key eqm-touch-key"><span class="eqm-sw-line" data-swatch="5"></span>Close at or below the chosen lower band</span>
+      <span class="eqm-key eqm-touch-key"><span class="eqm-sw-line" data-swatch="4"></span>Close at or above the chosen upper band</span>
+      <span class="eqm-key"><span class="eqm-sw-line" data-swatch="0"></span>Median band</span>
+      <span class="eqm-key"><span class="eqm-sw" data-swatch="0" data-alpha="0.30"></span>20–80%</span>
+      <span class="eqm-key"><span class="eqm-sw" data-swatch="0" data-alpha="0.18"></span>10–90%</span>
+      <span class="eqm-key"><span class="eqm-sw" data-swatch="0" data-alpha="0.09"></span>1–99%</span>
+    </div>
+    <div class="eqm-chart eqm-chart-bands dash-skeleton" data-draw="bands" data-source="eqm"></div>
+  </section>
+
+  <section class="eqm-card" id="risk-card" data-embeddable>
+    <h2 class="eqm-h2">EQM Risk: the percentile of today's price</h2>
+    <p class="eqm-note">Share of the recent window at or below today's standardized price. The shaded strips are the low (below 20%) and high (above 80%) zones. Compare it with the power-law regression percentile and the log-price variant, the two other models in the paper's pre-registered test.</p>
+    <div class="eqm-legend" role="group" aria-label="Lines shown">
+      <button type="button" class="eqm-toggle" data-series="risk" aria-pressed="true"><span class="eqm-sw-line" data-swatch="0"></span>EQM Risk</button>
+      <button type="button" class="eqm-toggle" data-series="qr" aria-pressed="true"><span class="eqm-sw-line" data-swatch="1"></span>Power-law regression</button>
+      <button type="button" class="eqm-toggle" data-series="logv" aria-pressed="false"><span class="eqm-sw-line" data-swatch="2"></span>Log-price variant</button>
+    </div>
+    <div class="eqm-chart eqm-chart-risk dash-skeleton" data-draw="risk" data-source="eqm"></div>
+  </section>
+
+  <section class="eqm-card" id="window-card" data-embeddable>
+    <h2 class="eqm-h2">Lookback window chosen each day</h2>
+    <p class="eqm-note">The model re-picks its window daily, between 1,100 and 1,300 days, as the one whose past percentiles were closest to evenly spread. The paper finds a fixed window of about 1,200 days does as well.</p>
+    <div class="eqm-chart eqm-chart-window dash-skeleton" data-draw="wchart" data-source="eqm"></div>
+  </section>
+
+  <div class="eqm-two">
+    <section class="eqm-card" id="turning-card" data-embeddable>
+      <h2 class="eqm-h2">Readings at cycle turning points</h2>
+      <p class="eqm-note">Highest close before each top and lowest close in each cycle, by the paper's cycle dates; percentiles in %.</p>
+      <div class="eqm-tablewrap">
+        <table class="eqm-table" data-source="turning" data-row-key="label">
+          <thead><tr><th data-field="label">Point</th><th data-field="date">Date</th><th data-field="price">Close</th><th data-field="risk">EQM</th><th data-field="qr">Regression</th><th data-field="logv">Log variant</th></tr></thead>
+          <tbody data-draw="turningRows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="eqm-card" id="signal-card" data-embeddable>
+      <h2 class="eqm-h2">First reading at or below 10% since the 2025 top</h2>
+      <p class="eqm-note"><a class="eqm-link" href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">The paper</a>'s Table 7, brought up to the latest close: how much further price fell after each model first signalled a low, to the lowest close so far.</p>
+      <div class="eqm-tablewrap">
+        <table class="eqm-table" data-source="signals" data-row-key="model">
+          <thead><tr><th data-field="model">Model</th><th data-field="date">First ≤10%</th><th data-field="price">Close then</th><th data-field="furtherFall">Further fall</th><th data-field="days">Days ≤10%</th></tr></thead>
+          <tbody data-draw="signalRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <details class="eqm-details" id="method">
+    <summary>How the model works, and what to keep in mind</summary>
+    <p>Each day, price is standardized by the mean and standard deviation of its whole history up to that day. The EQM Risk is the rank of today's standardized price within a trailing window, and the bands are that window's quantiles turned back into dollars. Because each day uses only data known then, past readings never change.</p>
+    <p>It describes where price sits now, not where it will go: the paper finds its calibration fades at horizons of months, and that its edge over the regression and over plain dollar-cost averaging is not statistically significant on two cycles. The upper bands are rarely reached, so a high reading has marked an advancing cycle, not a top.</p>
+    <p>The model code is eqm_replication.py, deposited with <a class="eqm-link" href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">the preprint on Zenodo</a> and run unchanged. The paper's price file (Investing.com) ends on 6 Oct 2025; later closes come from Kraken's public API, which matched Investing.com to within 0.3% on the days both cover. Not investment advice.</p>
+  </details>
+  <footer class="eqm-foot">
+    Model: <a href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">The Empirical Quantile Model</a> by <a href="https://x.com/btcanalytica" target="_blank" rel="noopener noreferrer">@btcanalytica</a> (CC BY 4.0; model code MIT). Prices: Investing.com via the Zenodo record to 6 Oct 2025, Kraken XBT/USD daily closes after. Data rebuilt daily from <code>data/eqm_series.json</code>. Not investment advice.
+  </footer>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script src="js/dash-lite.js"></script>
+<script>dash.load('eqm', 'data/eqm_series.json');</script>
+<script>
+window.EQM = window.EQM || {};
+(() => {
+  const E = window.EQM;
+  E.range = E.range || 'all';
+  E.show = E.show || { risk: true, qr: true, logv: false };
+  E.touch = E.touch || '10';
+  E.touchBands = { 1: ['b01', 'b99', '1%', '99%'], 10: ['b10', 'b90', '10%', '90%'], 20: ['b20', 'b80', '20%', '80%'] };
+  E.parse = d3.utcParse('%Y-%m-%d');
+  E.fmtDate = d3.utcFormat('%-d %b %Y');
+  E.fmtPrice = (v) => (v >= 1000 ? '$' + d3.format(',.0f')(v) : '$' + d3.format(',.2f')(v));
+  E.fmtPct = (v) => (v == null || isNaN(v) ? '—' : d3.format('.1f')(v) + '%');
+  E.num = ['price', 'risk', 'qr', 'logv', 'window', 'b01', 'b10', 'b20', 'b50', 'b80', 'b90', 'b99'];
+  E.rows = () => {
+    const s = dash.data('eqm');
+    if (s.status !== 'ok' || !Array.isArray(s.data) || !s.data.length) return null;
+    if (E._src !== s.data) {
+      E._src = s.data;
+      E._rows = s.data.map((r, i) => {
+        const o = { i, date: String(r.date), period: r.period, source: r.source, t: E.parse(String(r.date)) };
+        E.num.forEach((k) => { o[k] = r[k] == null || r[k] === '' ? NaN : +r[k]; });
+        return o;
+      }).filter((r) => r.t);
+      E._rows.forEach((r, j) => { r.i = j; });
+    }
+    return E._rows;
+  };
+  E.visible = (rows) => {
+    if (E.range === 'eval') return rows.filter((r) => r.period === 'Evaluation');
+    if (E.range === 'test') { const v = rows.filter((r) => r.period === 'Test window'); return v.length > 1 ? v : rows; }
+    if (E.range === '2y') return rows.slice(-730);
+    return rows;
+  };
+  E.color = (i) => (dash.colors && dash.colors[i]) || 'currentColor';
+  E.measure = (svg, texts) => {
+    const g = svg.append('g').attr('class', 'eqm-axis'); let w = 0;
+    texts.forEach((t) => { const n = g.append('text').text(t).node(); w = Math.max(w, n.getComputedTextLength ? n.getComputedTextLength() : 0); });
+    g.remove(); return w;
+  };
+  E.marginLeft = (svg) => Math.ceil(Math.max(E.measure(svg, ['$100k', '$30k', '100%', '1,300']), 30)) + 10;
+  E.xTicks = (w) => Math.max(2, Math.min(10, Math.floor(w / 95)));
+  E.boundaries = (rows) => {
+    const out = []; let prev = null;
+    rows.forEach((r) => { if (prev !== null && r.period !== prev) out.push({ t: r.t, label: r.period === 'Evaluation' ? 'Evaluation sample' : r.period }); prev = r.period; });
+    return out;
+  };
+  E.hover = (detail) => window.dispatchEvent(new CustomEvent('eqm-hover', { detail }));
+  // Shared chart frame: svg, clip, grid, axes, period lines, crosshair, hover overlay, tooltip.
+  E.mountChart = (el, name, label) => {
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', label);
+    const tip = d3.select(el).append('div').attr('class', 'eqm-tip');
+    const st = { name, svg, tip, el };
+    st.onHover = (ev) => E.cross(st, ev.detail);
+    window.addEventListener('eqm-hover', st.onHover);
+    return st;
+  };
+  E.cross = (st, detail) => {
+    if (!st.x || !st.svg) return;
+    const line = st.svg.select('.eqm-cross'); const dots = st.svg.selectAll('.eqm-dot');
+    const rows = E._rows;
+    if (!detail || !rows || !rows[detail.i] || detail.i < st.i0 || detail.i > st.i1) {
+      line.attr('opacity', 0); dots.attr('opacity', 0); st.tip.style('opacity', 0); return;
+    }
+    const r = rows[detail.i]; const x = st.x(r.t);
+    line.attr('x1', x).attr('x2', x).attr('opacity', 1);
+    dots.each(function () {
+      const k = this.getAttribute('data-k'); const v = r[k];
+      const ok = isFinite(v) && (k !== 'qr' || E.show.qr) && (k !== 'logv' || E.show.logv) && (k !== 'risk' || st.name !== 'risk' || E.show.risk);
+      d3.select(this).attr('cx', x).attr('cy', ok ? st.y(v) : -99).attr('opacity', ok ? 1 : 0);
+      const fc = st.dotFill && st.dotFill(k, r); if (fc) d3.select(this).style('fill', fc);
+    });
+    if (detail.from !== st.name) { st.tip.style('opacity', 0); return; }
+    const t = st.tip.node(); t.replaceChildren();
+    const add = (cls, a, b) => { const d = document.createElement('div'); d.className = cls; if (b === undefined) d.textContent = a; else { const s = document.createElement('span'); s.textContent = a; const v = document.createElement('b'); v.textContent = b; d.append(s, v); } t.append(d); };
+    add('eqm-tip-date', E.fmtDate(r.t));
+    st.tipRows(r).forEach(([a, b]) => add('eqm-tip-row', a, b));
+    const w = st.el.clientWidth; const tw = t.offsetWidth; const th = t.offsetHeight;
+    let left = x + 14; if (left + tw > w) left = Math.max(0, x - tw - 14);
+    const top = Math.max(0, Math.min((detail.py || 0) - th / 2, st.h - th));
+    st.tip.style('left', left + 'px').style('top', top + 'px').style('opacity', 1);
+  };
+  E.frame = (st, rows, h, yScale, yTicks, yFmt) => {
+    const W = st.el.clientWidth; const svg = st.svg; svg.selectAll('*').remove();
+    const ml = E.marginLeft(svg); const m = { t: 22, r: 10, b: 24, l: ml };
+    svg.attr('viewBox', `0 0 ${W} ${h}`).attr('height', h);
+    const x = d3.scaleUtc().domain(d3.extent(rows, (r) => r.t)).range([m.l, W - m.r]);
+    const y = yScale.range([h - m.b, m.t]);
+    st.x = x; st.y = y; st.h = h; st.i0 = rows[0].i; st.i1 = rows[rows.length - 1].i;
+    const clipId = 'eqm-clip-' + st.name;
+    svg.append('defs').append('clipPath').attr('id', clipId).append('rect').attr('x', m.l).attr('y', m.t).attr('width', Math.max(0, W - m.l - m.r)).attr('height', Math.max(0, h - m.t - m.b));
+    svg.append('g').attr('class', 'eqm-grid').selectAll('line').data(yTicks).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v));
+    const plot = svg.append('g').attr('clip-path', `url(#${clipId})`);
+    const bg = plot.append('g'); const marks = plot.append('g');
+    let lastRight = -Infinity;
+    E.boundaries(rows).forEach((b) => {
+      const bx = x(b.t);
+      svg.append('line').attr('class', 'eqm-ref').attr('x1', bx).attr('x2', bx).attr('y1', m.t - 6).attr('y2', h - m.b);
+      const lab = svg.append('text').attr('class', 'eqm-label').attr('x', bx + 4).attr('y', m.t - 10).text(b.label);
+      const lw = lab.node().getComputedTextLength ? lab.node().getComputedTextLength() : 0;
+      let left = bx + 4;
+      if (left + lw > W - m.r) { lab.attr('x', bx - 4).attr('text-anchor', 'end'); left = bx - 4 - lw; }
+      if (left < lastRight + 8) lab.attr('y', m.t + 12);   // would overlap the previous label: drop it a line
+      else lastRight = left + lw;
+    });
+    svg.append('g').attr('class', 'eqm-axis').attr('transform', `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(E.xTicks(W - m.l - m.r)).tickSizeOuter(0)).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'eqm-axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).tickValues(yTicks).tickFormat(yFmt).tickSize(0).tickPadding(6)).call((g) => g.select('.domain').remove());
+    svg.append('line').attr('class', 'eqm-cross eqm-ref').attr('y1', m.t).attr('y2', h - m.b).attr('opacity', 0);
+    const bis = d3.bisector((r) => r.t).center;
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', Math.max(0, W - m.l - m.r)).attr('height', Math.max(0, h - m.t - m.b)).attr('fill', 'transparent').style('touch-action', 'pan-y')
+      .on('pointermove pointerdown', (ev) => { const [px, py] = d3.pointer(ev); const k = bis(rows, x.invert(px)); const r = rows[Math.max(0, Math.min(rows.length - 1, k))]; E.hover({ i: r.i, from: st.name, py }); })
+      .on('pointerleave', () => E.hover(null));
+    return { W, m, x, y, bg, marks };
+  };
+  E.empty = (st, el, s) => {
+    if (s.status === 'loading') return true;
+    el.classList.remove('dash-skeleton');
+    if (s.status === 'ok' && E.rows()) return false;
+    st.svg.selectAll('*').remove(); st.x = null;
+    st.svg.attr('height', 0);
+    const msg = s.status === 'error' ? "This chart couldn't load the model's data." : '—';
+    let p = el.querySelector('.eqm-msg'); if (!p) { p = document.createElement('div'); p.className = 'eqm-msg'; el.append(p); }
+    p.textContent = msg; return true;
+  };
+  E.clearMsg = (el) => el.querySelectorAll('.eqm-msg').forEach((n) => n.remove());
+})();
+</script>
+
+<script>
+dash.calc('latest', {
+  inputs: ['eqm'],
+  title: 'Latest reading',
+  description: 'The last day of the model series, with the close as a percentage of the median band.',
+  fn: (eqm) => {
+    const r = eqm[eqm.length - 1];
+    if (!r) return [];
+    return [{ date: r.date, price: +r.price, risk: +r.risk, qr: +r.qr, logv: +r.logv, window: +r.window, b50: +r.b50, pctOfMedian: Math.round((+r.price / +r.b50) * 1000) / 10 }];
+  },
+});
+
+dash.calc('turning', {
+  inputs: ['eqm'],
+  title: 'Readings at cycle turning points',
+  description: "Model readings on the highest close before each cycle top and the lowest close in each cycle (cycle dates as in the paper), plus the lowest close since the 2025 top and the latest day.",
+  fn: (eqm) => {
+    const seg = (a, b) => eqm.filter((r) => r.date >= a && r.date <= b);
+    const row = (label, r) => (r ? { label, date: r.date, price: +r.price, risk: +r.risk, qr: +r.qr, logv: +r.logv } : null);
+    const ext = (arr, hi) => arr.reduce((m, r) => (m === null || (hi ? +r.price > +m.price : +r.price < +m.price) ? r : m), null);
+    return [
+      row('2017 top', ext(seg('2017-01-01', '2017-12-16'), true)),
+      row('2018 low', ext(seg('2017-12-17', '2021-11-08'), false)),
+      row('2021 top', ext(seg('2021-01-01', '2021-11-08'), true)),
+      row('2022 low', ext(seg('2021-11-09', '2025-10-06'), false)),
+      row('2025 top', ext(seg('2025-01-01', '2025-10-06'), true)),
+      row('Lowest close since the 2025 top', ext(seg('2025-10-07', '2999-12-31'), false)),
+      row('Latest close', eqm[eqm.length - 1]),
+    ].filter(Boolean);
+  },
+});
+
+dash.calc('signals', {
+  inputs: ['eqm'],
+  title: 'First reading at or below 10% since the 2025 top',
+  description: 'For each model, the first day after 6 Oct 2025 with a reading at or below 10%, the close that day, how much further price fell to the lowest close since, and the number of days at or below 10%.',
+  fn: (eqm) => {
+    const post = eqm.filter((r) => r.date > '2025-10-06');
+    if (!post.length) return [];
+    const low = post.reduce((m, r) => (+r.price < +m.price ? r : m));
+    return [['EQM (levels)', 'risk'], ['Log-price variant', 'logv'], ['Power-law regression', 'qr']].map(([model, k]) => {
+      const hits = post.filter((r) => +r[k] <= 10);
+      if (!hits.length) return { model, date: null, price: null, furtherFall: null, days: 0 };
+      const f = hits[0];
+      return { model, date: f.date, price: +f.price, furtherFall: Math.round((1 - +low.price / +f.price) * 1000) / 10, days: hits.length };
+    });
+  },
+});
+</script>
+
+<script>
+(() => {
+  const E = window.EQM;
+  // Legend swatches take the chart colors; buttons only listen and set attributes.
+  document.querySelectorAll('.eqm [data-swatch]').forEach((s) => {
+    const k = s.getAttribute('data-swatch');
+    s.style.backgroundColor = k === 'fg' ? 'var(--color-fg)' : E.color(+k);
+    const a = s.getAttribute('data-alpha'); if (a) s.style.opacity = a;
+  });
+  document.querySelectorAll('.eqm [data-range]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.getAttribute('data-range') === E.range));
+    b.addEventListener('click', () => {
+      E.range = b.getAttribute('data-range');
+      document.querySelectorAll('.eqm [data-range]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      ['bands', 'risk', 'wchart'].forEach((n) => dash.draw(n));
+    });
+  });
+  const touchKeys = () => document.querySelectorAll('.eqm .eqm-touch-key').forEach((k) => { k.hidden = E.touch === 'off'; });
+  touchKeys();
+  document.querySelectorAll('.eqm [data-touch]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.getAttribute('data-touch') === E.touch));
+    b.addEventListener('click', () => {
+      E.touch = b.getAttribute('data-touch');
+      document.querySelectorAll('.eqm [data-touch]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      touchKeys();
+      dash.draw('bands');
+    });
+  });
+  document.querySelectorAll('.eqm [data-series]').forEach((b) => {
+    const k = b.getAttribute('data-series');
+    b.setAttribute('aria-pressed', String(!!E.show[k]));
+    b.addEventListener('click', () => { E.show[k] = !E.show[k]; b.setAttribute('aria-pressed', String(E.show[k])); dash.draw('risk'); });
+  });
+
+  // Words and numbers from the latest reading.
+  const latest = () => { const s = dash.data('latest'); return s.status === 'ok' && Array.isArray(s.data) && s.data.length ? s.data[0] : null; };
+  const word = (name, f) => dash.draw(name, (el) => { const r = latest(); const s = dash.data('latest'); if (s.status !== 'loading') el.classList.remove('dash-skeleton'); el.textContent = r ? f(r) : '—'; });
+  word('lastDate', (r) => E.fmtDate(E.parse(r.date)));
+  word('lastPrice', (r) => E.fmtPrice(r.price));
+  word('lastRisk', (r) => E.fmtPct(r.risk));
+  word('lastWindow', (r) => d3.format(',')(r.window));
+  word('lastMedian', (r) => E.fmtPrice(r.b50));
+  word('lastPctMedian', (r) => E.fmtPct(r.pctOfMedian));
+  word('lastQr', (r) => E.fmtPct(r.qr));
+  dash.draw('zonepick', (el) => {
+    const r = latest(); if (!r) return;
+    const z = r.risk < 20 ? 'low' : r.risk > 80 ? 'high' : 'mid';
+    el.parentElement.querySelectorAll('.eqm-say').forEach((n) => { n.hidden = n.getAttribute('data-zone') !== z; });
+  });
+
+  // Tables.
+  const table = (name, src, cells) => dash.draw(name, (tb) => {
+    const s = dash.data(src); tb.replaceChildren();
+    if (s.status !== 'ok' || !Array.isArray(s.data)) {
+      if (s.status === 'error') { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 6; td.textContent = "Couldn't load the model's data."; }
+      return;
+    }
+    s.data.forEach((r) => { const tr = tb.insertRow(); cells(r).forEach((v) => { tr.insertCell().textContent = v; }); });
+  });
+  const d = (v) => (v ? E.fmtDate(E.parse(v)) : '—');
+  table('turningRows', 'turning', (r) => [r.label, d(r.date), E.fmtPrice(r.price), E.fmtPct(r.risk), E.fmtPct(r.qr), E.fmtPct(r.logv)]);
+  table('signalRows', 'signals', (r) => [r.model, d(r.date), r.price ? E.fmtPrice(r.price) : '—', r.furtherFall == null ? '—' : E.fmtPct(r.furtherFall), d3.format(',')(r.days)]);
+})();
+</script>
+
+<script>
+(() => {
+  const E = window.EQM;
+  const logTicks = (lo, hi) => {
+    for (const m of [[1, 3], [1, 2, 5], [1, 1.5, 2, 3, 5, 7]]) {
+      const t = []; for (let e = 0; e <= 6; e++) m.forEach((k) => { const v = k * 10 ** e; if (v >= lo && v <= hi) t.push(v); });
+      if (t.length >= 3) return t;
+    }
+    return [lo, hi].map((v) => +v.toPrecision(2));
+  };
+  const priceFmt = (v) => (v >= 1e6 ? '$' + v / 1e6 + 'M' : v >= 1000 ? '$' + v / 1000 + 'k' : '$' + v);
+
+  dash.draw('bands', {
+    mount: (el) => E.mountChart(el, 'bands', 'Bitcoin daily close on a log scale, drawn inside the model\u2019s 1\u201399%, 10\u201390% and 20\u201380% quantile bands and its median band. The close changes color on days it is at or below the chosen lower band or at or above the chosen upper band.'),
+    update: (el, st) => {
+      const s = dash.data('eqm');
+      if (E.empty(st, el, s)) return;
+      E.clearMsg(el);
+      const rows = E.visible(E.rows());
+      const vals = []; rows.forEach((r) => { vals.push(r.price); if (r.b10 > 0) vals.push(r.b10); if (r.b90 > 0) vals.push(r.b90); });
+      let lo = d3.min(vals) / 1.25, hi = d3.max(vals) * 1.25;
+      const h = el.clientWidth < 480 ? 280 : 340;
+      const ticks = logTicks(lo, hi);
+      const f = E.frame(st, rows, h, d3.scaleLog().domain([lo, hi]), ticks, priceFmt);
+      const area = (a, b) => d3.area().defined((r) => r[a] > 0 && r[b] > 0).x((r) => f.x(r.t)).y0((r) => f.y(r[a])).y1((r) => f.y(r[b]));
+      [['b01', 'b99', 0.09], ['b10', 'b90', 0.18], ['b20', 'b80', 0.30]].forEach(([a, b, op]) => {
+        f.marks.append('path').attr('d', area(a, b)(rows)).style('fill', E.color(0)).style('fill-opacity', op);
+      });
+      const line = (k) => d3.line().defined((r) => r[k] > 0).x((r) => f.x(r.t)).y((r) => f.y(r[k]));
+      f.marks.append('path').attr('d', line('b50')(rows)).style('fill', 'none').style('stroke', E.color(0)).style('stroke-width', 1.5);
+      // The close, split into runs by where it sits: a day at or below the chosen lower band, or at or above the
+      // chosen upper band, colors the segments on both sides of it.
+      const tb = E.touchBands[E.touch];
+      const zone = (r) => (!tb ? 'mid' : r[tb[0]] > 0 && r.price <= r[tb[0]] ? 'low' : r[tb[1]] > 0 && r.price >= r[tb[1]] ? 'high' : 'mid');
+      const zc = { mid: 'var(--color-fg)', low: E.color(5), high: E.color(4) };
+      const zw = { mid: 1.5, low: 2.25, high: 2.25 };
+      const runs = []; let cur = null;
+      for (let i = 1; i < rows.length; i++) {
+        const a = rows[i - 1], b = rows[i];
+        if (!(a.price > 0 && b.price > 0)) { cur = null; continue; }
+        const za = zone(a), zb = zone(b);
+        const z = za === 'low' || zb === 'low' ? 'low' : za === 'high' || zb === 'high' ? 'high' : 'mid';
+        if (!cur || cur.z !== z) { cur = { z, pts: [a] }; runs.push(cur); }
+        cur.pts.push(b);
+      }
+      const pl = d3.line().x((r) => f.x(r.t)).y((r) => f.y(r.price));
+      ['mid', 'low', 'high'].forEach((z) => {
+        const d = runs.filter((u) => u.z === z).map((u) => pl(u.pts)).join('');
+        if (d) f.marks.append('path').attr('d', d).style('fill', 'none').style('stroke', zc[z]).style('stroke-width', zw[z]).style('stroke-linejoin', 'round').style('stroke-linecap', 'round');
+      });
+      st.dotFill = (k, r) => (k === 'price' ? zc[zone(r)] : null);
+      st.svg.append('circle').attr('class', 'eqm-dot').attr('data-k', 'b50').attr('r', 4).style('fill', E.color(0)).style('stroke', 'var(--color-panel)').style('stroke-width', 2).attr('opacity', 0);
+      st.svg.append('circle').attr('class', 'eqm-dot').attr('data-k', 'price').attr('r', 4).style('fill', 'var(--color-fg)').style('stroke', 'var(--color-panel)').style('stroke-width', 2).attr('opacity', 0);
+      st.svg.select('rect[fill="transparent"]').raise();
+      st.tipRows = (r) => [['Close', E.fmtPrice(r.price)], ...(tb ? [['Close vs bands', { low: `At or below ${tb[2]}`, high: `At or above ${tb[3]}`, mid: `Inside ${tb[2]}–${tb[3]}` }[zone(r)]]] : []),['Median band', E.fmtPrice(r.b50)], ['20–80% band', `${E.fmtPrice(r.b20)} – ${E.fmtPrice(r.b80)}`], ['10–90% band', `${E.fmtPrice(r.b10)} – ${E.fmtPrice(r.b90)}`], ['EQM Risk', E.fmtPct(r.risk)]];
+    },
+    unmount: (el, st) => window.removeEventListener('eqm-hover', st.onHover),
+  });
+
+  dash.draw('risk', {
+    mount: (el) => E.mountChart(el, 'risk', 'EQM Risk from 0 to 100 percent over time, with the low zone below 20 percent and the high zone above 80 percent shaded, alongside the power-law regression percentile and the log-price variant when shown.'),
+    update: (el, st) => {
+      const s = dash.data('eqm');
+      if (E.empty(st, el, s)) return;
+      E.clearMsg(el);
+      const rows = E.visible(E.rows());
+      const h = el.clientWidth < 480 ? 210 : 240;
+      const f = E.frame(st, rows, h, d3.scaleLinear().domain([0, 100]), [0, 20, 50, 80, 100], (v) => v + '%');
+      [[0, 20], [80, 100]].forEach(([a, b]) => f.bg.append('rect').attr('x', f.m.l).attr('width', Math.max(0, f.W - f.m.l - f.m.r)).attr('y', f.y(b)).attr('height', f.y(a) - f.y(b)).style('fill', 'var(--cds-chart-muted)').style('fill-opacity', 0.14));
+      st.svg.append('text').attr('class', 'eqm-label').attr('x', f.W - f.m.r - 4).attr('y', f.y(90) + 4).attr('text-anchor', 'end').text('High zone');
+      st.svg.append('text').attr('class', 'eqm-label').attr('x', f.W - f.m.r - 4).attr('y', f.y(10) + 4).attr('text-anchor', 'end').text('Low zone');
+      const series = [['logv', 2, 1.25], ['qr', 1, 1.25], ['risk', 0, 2]];
+      series.forEach(([k, c, w]) => {
+        if (!E.show[k]) return;
+        const ln = d3.line().defined((r) => isFinite(r[k])).x((r) => f.x(r.t)).y((r) => f.y(r[k]));
+        f.marks.append('path').attr('d', ln(rows)).style('fill', 'none').style('stroke', E.color(c)).style('stroke-width', w).style('stroke-linejoin', 'round');
+      });
+      series.forEach(([k, c]) => st.svg.append('circle').attr('class', 'eqm-dot').attr('data-k', k).attr('r', 4).style('fill', E.color(c)).style('stroke', 'var(--color-panel)').style('stroke-width', 2).attr('opacity', 0));
+      st.svg.select('rect[fill="transparent"]').raise();
+      st.tipRows = (r) => [['EQM Risk', E.fmtPct(r.risk)], ['Power-law regression', E.fmtPct(r.qr)], ['Log-price variant', E.fmtPct(r.logv)], ['Close', E.fmtPrice(r.price)]];
+    },
+    unmount: (el, st) => window.removeEventListener('eqm-hover', st.onHover),
+  });
+
+  dash.draw('wchart', {
+    mount: (el) => E.mountChart(el, 'window', 'The lookback window in days that the model selected each day, between the grid bounds of 1,100 and 1,300 days.'),
+    update: (el, st) => {
+      const s = dash.data('eqm');
+      if (E.empty(st, el, s)) return;
+      E.clearMsg(el);
+      const rows = E.visible(E.rows());
+      const f = E.frame(st, rows, 150, d3.scaleLinear().domain([1080, 1320]), [1100, 1200, 1300], d3.format(','));
+      const ln = d3.line().defined((r) => isFinite(r.window)).curve(d3.curveStepAfter).x((r) => f.x(r.t)).y((r) => f.y(r.window));
+      f.marks.append('path').attr('d', ln(rows)).style('fill', 'none').style('stroke', E.color(0)).style('stroke-width', 1.5);
+      st.svg.append('circle').attr('class', 'eqm-dot').attr('data-k', 'window').attr('r', 4).style('fill', E.color(0)).style('stroke', 'var(--color-panel)').style('stroke-width', 2).attr('opacity', 0);
+      st.svg.select('rect[fill="transparent"]').raise();
+      st.tipRows = (r) => [['Window', d3.format(',')(r.window) + ' days'], ['EQM Risk', E.fmtPct(r.risk)]];
+    },
+    unmount: (el, st) => window.removeEventListener('eqm-hover', st.onHover),
+  });
+})();
+</script>
+</body>
+</html>
