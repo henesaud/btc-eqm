@@ -37,18 +37,6 @@ Requires Python 3.12 or newer (the deposited model script uses 3.12 f-string syn
 
 A full run takes about two minutes. On the 279 days both sources cover, Kraken's closes matched Investing.com's within 0.3% (median 0.03%), and the extended run reproduces the paper's Table 7.
 
-## GitHub Pages
-
-`.github/workflows/pages.yml` deploys the site on every push to `main`, and once a day (01:15 UTC) rebuilds the data, commits it and redeploys. To turn it on: **Settings > Pages > Build and deployment > Source: GitHub Actions**. Run it by hand from the Actions tab with *Run workflow*.
-
-## Files
-
-- `index.html`: the page (styles, layout and chart code)
-- `js/dash-lite.js`: a small runtime that loads the data and runs the page's drawings
-- `data/eqm_series.json`: the model's daily output (generated; don't edit by hand)
-- `data/kraken_closes.csv`: Kraken daily closes from 7 Oct 2025 (generated)
-- `scripts/update_data.py`: rebuilds both data files
-
 ## Credits and caveats
 
 The model, its code and the price data to 6 Oct 2025 come from the Zenodo record (text CC BY 4.0, code MIT). Later prices come from Kraken's public API. d3 is loaded from jsDelivr.
