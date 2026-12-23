@@ -50,7 +50,6 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .eqm-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .eqm-link:hover { color: var(--color-fg); }
 .eqm-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: var(--cds-gap-xs) 0 0; }
-.eqm-lede { font-size: var(--cds-font-size-body); line-height: 1.5; margin: 0; max-width: 72ch; }
 .eqm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--cds-gap-md); }
 .eqm-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
 .eqm-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
@@ -107,7 +106,6 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="eqm-sub">Where Bitcoin's price sits within its own recent distribution, from the walk-forward model in <a class="eqm-link" href="https://x.com/btcanalytica" target="_blank" rel="noopener noreferrer">@btcanalytica</a>'s preprint, <a class="eqm-link" href="https://zenodo.org/records/25303627" target="_blank" rel="noopener noreferrer">The Empirical Quantile Model</a> (Zenodo, December 2026). Every reading uses only prices known on that day.</p>
   </header>
 
-  <p class="eqm-lede" id="takeaway"><span data-draw="zonepick"></span><span class="eqm-say" data-zone="low">On <b data-draw="lastDate" data-source="latest" data-field="date" data-row="0">—</b>, Bitcoin closed at <b data-draw="lastPrice" data-source="latest" data-field="price" data-row="0">—</b>, which the model places at the <b data-draw="lastRisk" data-source="latest" data-field="risk" data-row="0">—</b> percentile of its recent distribution. That is inside the low zone (below 20%), where the model also sat at the 2018 and 2022 cycle lows.</span><span class="eqm-say" data-zone="mid" hidden>On <b data-draw="lastDate" data-source="latest" data-field="date" data-row="0">—</b>, Bitcoin closed at <b data-draw="lastPrice" data-source="latest" data-field="price" data-row="0">—</b>, which the model places at the <b data-draw="lastRisk" data-source="latest" data-field="risk" data-row="0">—</b> percentile of its recent distribution: between the low zone (below 20%) and the high zone (above 80%).</span><span class="eqm-say" data-zone="high" hidden>On <b data-draw="lastDate" data-source="latest" data-field="date" data-row="0">—</b>, Bitcoin closed at <b data-draw="lastPrice" data-source="latest" data-field="price" data-row="0">—</b>, which the model places at the <b data-draw="lastRisk" data-source="latest" data-field="risk" data-row="0">—</b> percentile of its recent distribution. That is inside the high zone (above 80%), which in past cycles arrived early in each rally rather than at the top.</span></p>
 
   <div class="eqm-tiles" id="tiles">
     <div class="eqm-card" id="tile-price" data-embeddable>
@@ -442,11 +440,6 @@ dash.calc('signals', {
   word('lastMedian', (r) => E.fmtPrice(r.b50));
   word('lastPctMedian', (r) => E.fmtPct(r.pctOfMedian));
   word('lastQr', (r) => E.fmtPct(r.qr));
-  dash.draw('zonepick', (el) => {
-    const r = latest(); if (!r) return;
-    const z = r.risk < 20 ? 'low' : r.risk > 80 ? 'high' : 'mid';
-    el.parentElement.querySelectorAll('.eqm-say').forEach((n) => { n.hidden = n.getAttribute('data-zone') !== z; });
-  });
 
   // Tables.
   const table = (name, src, cells) => dash.draw(name, (tb) => {
